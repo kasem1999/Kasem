@@ -20,7 +20,8 @@ const shift = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() + n); ret
 const today = () => dayOf(new Date());
 const newId = () => 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
-const state = { tab: 'heute', day: today(), range: 7, entries: [], settings: { goal: 2000, amounts: {} }, ready: false };
+const state = { tab: 'heute', day: today(), range: 7, chart: 'linie', entries: [], settings: { goal: 2000, amounts: {} }, ready: false };
+try { if (localStorage.getItem('chart') === 'balken') state.chart = 'balken'; } catch { /* ohne Speicher gilt die Linie */ }
 let editing = null, undo = null, toastTimer;
 
 const amountOf = k => state.settings.amounts?.[k] || DRINKS[k].ml;
@@ -65,11 +66,29 @@ const logList = (list, empty) => list.length ? `<ul class="log">${[...list].reve
   <button data-del="${esc(e.id)}" aria-label="${DRINKS[e.drink].name} löschen"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></li>`).join('')}</ul>`
   : `<p class="empty">${empty}</p>`;
 
-function mix(list) {
-  const by = KEYS.map(k => [k, total(list.filter(e => e.drink === k))]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
-  const max = by[0]?.[1] || 1;
-  return `<ul class="mix">${by.map(([k, ml]) => `<li><span>${DRINKS[k].name}</span><span class="meter"><i style="width:${ml / max * 100}%;background:${DRINKS[k].color}"></i></span><b>${num(ml)} ml</b></li>`).join('')}</ul>`;
+const card = (title, value, wide, extra = '') => `<div class="${wide ? 'wide' : ''}"><dt>${title}</dt><dd>${value}</dd>${extra}</div>`;
+const drinkCards = list => `<dl class="cards">${KEYS.map(k => [k, list.filter(e => e.drink === k)]).filter(x => x[1].length).sort((a, b) => b[1].length - a[1].length)
+  .map(([k, l]) => card(icon(k) + DRINKS[k].name, `${num(l.length)} ×`, false, `<dd class="note">${num(total(l))} ml</dd>`)).join('')}</dl>`;
+
+// Linie durch alle Punkte, ohne über- oder unterzuschwingen (monotone kubische Interpolation).
+function curve(pts) {
+  const n = pts.length, d = [], m = [];
+  for (let i = 0; i < n - 1; i++) d.push((pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0]));
+  for (let i = 0; i < n; i++) m.push(i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]));
+  return pts.reduce((path, [x, y], i) => {
+    if (!i) return `M${x.toFixed(1)} ${y.toFixed(1)}`;
+    const [px, py] = pts[i - 1], h = (x - px) / 3;
+    return path + `C${(px + h).toFixed(1)} ${(py + m[i - 1] * h).toFixed(1)} ${(x - h).toFixed(1)} ${(y - m[i] * h).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+  }, '');
 }
+function drawLine() {
+  const svg = $('line');
+  if (!svg) return;
+  const w = svg.clientWidth, h = svg.clientHeight, v = svg.dataset.v.split(',').map(Number), r = v.length > 14 ? 3 : 5.5;
+  const pts = v.map((f, i) => [(i + .5) * w / v.length, h - f * h]);
+  svg.innerHTML = `<path d="${curve(pts)}"/>` + pts.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/>`).join('');
+}
+addEventListener('resize', drawLine);
 
 /* ---------- views ---------- */
 const VIEWS = {
@@ -104,26 +123,29 @@ const VIEWS = {
     if (n <= 30) bars = days.map((d, i) => ({ v: of(d), day: d, name: fmt(d, { day: 'numeric', month: 'long' }), label: n === 7 ? fmt(d, { weekday: 'short' }) : i % 7 === 1 ? fmt(d, { day: 'numeric', month: 'numeric' }) : '' }));
     else if (n === 90) bars = Array.from({ length: 13 }, (_, i) => { const w = span(shift(end, (i - 13) * 7 + 1), 7); return { v: mean(w), name: 'Woche ab ' + fmt(w[0], { day: 'numeric', month: 'long' }), label: i % 3 === 0 ? fmt(w[0], { day: 'numeric', month: 'numeric' }) : '' }; });
     else bars = Array.from({ length: 12 }, (_, i) => { const t = parseDay(end), m = dayOf(new Date(t.getFullYear(), t.getMonth() - 11 + i, 1)); return { v: mean([...sums.keys()].filter(d => d.slice(0, 7) === m.slice(0, 7))), name: fmt(m, { month: 'long', year: 'numeric' }), label: fmt(m, { month: 'short' }).slice(0, 3) }; });
-    const max = Math.max(goal * 1.15, ...bars.map(b => b.v)) * 1.05, list = state.entries.filter(e => e.at.slice(0, 10) >= start && e.at.slice(0, 10) <= end);
+    const max = Math.max(goal * 1.15, ...bars.map(b => b.v)) * 1.05, step = max > 5000 ? 2000 : max > 2400 ? 1000 : 500, pos = v => v / max * 100;
+    const list = state.entries.filter(e => e.at.slice(0, 10) >= start && e.at.slice(0, 10) <= end), line = state.chart === 'linie';
     const best = days.reduce((m, d) => of(d) > of(m) ? d : m, start), diff = prev && avg ? Math.round((avg / prev - 1) * 100) : null;
+    const first = [...sums.keys()].sort()[0]; // Tage davor zählen nicht als "ohne Einträge", der laufende Tag auch nicht
     let run = 0, d = of(end) >= goal ? end : shift(end, -1);
     while (of(d) >= goal) { run++; d = shift(d, -1); }
-    const facts = [
-      ['Schnitt an Tagen mit Einträgen', avg ? num(avg) + ' ml' : '–'],
-      ['Tage mit erreichtem Ziel', `${days.filter(x => of(x) >= goal).length} von ${n}`],
-      ['Tage in Folge am Ziel', run],
-      ['gegenüber den ' + n + ' Tagen davor', diff === null ? '–' : (diff > 0 ? '+' : diff < 0 ? '−' : '') + Math.abs(diff) + ' %'],
-      [of(best) ? 'Bester Tag, ' + fmt(best, { day: 'numeric', month: 'long' }) : 'Bester Tag', of(best) ? num(of(best)) + ' ml' : '–'],
-      ['Insgesamt getrunken', (total(list) / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' l'],
-    ];
-    return `<div class="pane"><div class="top"><h2>${n === 365 ? 'Ihr letztes Jahr' : `Ihre letzten ${n} Tage`}</h2>
-      <div class="seg">${[[7, '7 Tage'], [30, '30 Tage'], [90, '90 Tage'], [365, '1 Jahr']].map(([r, t]) => `<button id="range-${r}" data-range="${r}" aria-pressed="${n === r}">${t}</button>`).join('')}</div></div>
-      ${n > 30 ? `<p class="note">Tagesschnitt je ${n === 90 ? 'Woche' : 'Monat'}</p>` : ''}
-      <div class="chart">${bars.map(b => `<button class="${b.v >= goal ? 'hit' : ''}" ${b.day ? `data-day="${b.day}"` : 'disabled'} aria-label="${b.name}: ${num(b.v)} ml"><i style="height:${b.v / max * 100}%"></i></button>`).join('')}
-        <div class="goal" style="bottom:${goal / max * 100}%"><span>Ziel ${num(goal)} ml</span></div></div>
-      <div class="days" aria-hidden="true">${bars.map(b => `<span>${b.label}</span>`).join('')}</div>
-      <dl class="facts">${facts.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>
-      <section><h2>Was Sie trinken</h2><div style="margin-top:14px">${list.length ? mix(list) : '<p class="empty">Sobald Sie etwas eintragen, sehen Sie hier die Verteilung.</p>'}</div></section></div>`;
+    const ml = v => v ? num(v) + ' ml' : '–', ranges = [[7, '7 Tage'], [30, '30 Tage'], [90, '90 Tage'], [365, '1 Jahr']], rangeName = ranges.find(x => x[0] === n)[1];
+    const seg = (key, all, now) => `<div class="seg">${all.map(([k, t]) => `<button id="${key}-${k}" data-${key}="${k}" aria-pressed="${k === now}">${t}</button>`).join('')}</div>`;
+    return `<div class="pane"><div class="top"><h2>${n === 365 ? 'Ihr letztes Jahr' : `Ihre letzten ${n} Tage`}</h2>${seg('range', ranges, n)}</div>
+      <div class="top"><p class="key"><span>Ziel ${num(goal)} ml</span>${avg ? `<span class="avg">Ø ${num(avg)} ml</span>` : ''}</p>${seg('chart', [['linie', 'Linie'], ['balken', 'Balken']], state.chart)}</div>
+      <div class="chart ${line ? 'lines' : ''}">
+        ${Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => `<div class="grid" style="bottom:${pos(i * step)}%"><span>${num(i * step)}</span></div>`).join('')}
+        ${bars.map(b => `<button class="${b.v >= goal ? 'hit' : ''}" ${b.day ? `data-day="${b.day}"` : 'disabled'} aria-label="${b.name}: ${num(b.v)} ml">${line ? '' : `<i style="height:${pos(b.v)}%"></i>`}</button>`).join('')}
+        ${line ? `<svg id="line" aria-hidden="true" data-v="${bars.map(b => (b.v / max).toFixed(4))}"></svg>` : ''}
+        <div class="goal" style="bottom:${pos(goal)}%"></div>
+        ${avg ? `<div class="goal avg" style="bottom:${pos(avg)}%"></div>` : ''}</div>
+      <div class="days ${line ? 'lines' : ''}" aria-hidden="true">${bars.map(b => `<span>${b.label}</span>`).join('')}</div>
+      <dl class="cards">${card('Heute', num(of(end)) + ' ml')}${card('Ø 7 Tage', ml(mean(span(shift(end, -6), 7))))}${card('Ø 30 Tage', ml(mean(span(shift(end, -29), 30))))}
+        ${card(`Insgesamt (${rangeName})`, (total(list) / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' l', true)}${card(`Ohne Eintrag (${rangeName})`, first ? (g => g === 1 ? '1 Tag' : g + ' Tage')(days.filter(x => x >= first && x < end && !of(x)).length) : '–', true)}
+        ${card(`Ziel erreicht (${rangeName})`, `${days.filter(x => of(x) >= goal).length} von ${n}`, true)}${card('Tage in Folge am Ziel', run, true)}
+        ${card(of(best) ? 'Bester Tag, ' + fmt(best, { day: 'numeric', month: 'long' }) : 'Bester Tag', ml(of(best)), true)}${card('Gegenüber vorher', diff === null ? '–' : (diff > 0 ? '+' : diff < 0 ? '−' : '') + Math.abs(diff) + ' %', true)}</dl>
+      <p class="note">${n <= 30 ? 'Tippen Sie im Diagramm auf einen Tag, um ihn zu öffnen.' : `Das Diagramm zeigt den Tagesschnitt je ${n === 90 ? 'Woche' : 'Monat'}.`} Der Schnitt (Ø) zählt nur Tage mit Einträgen.</p>
+      <section><h2>Was Sie trinken</h2>${list.length ? drinkCards(list) : '<p class="empty">Sobald Sie etwas eintragen, sehen Sie hier, was Sie wie oft trinken.</p>'}</section></div>`;
   },
   mehr() {
     return `<div class="pane"><div class="goalset"><h2><label for="set-goal">Tagesziel in ml</label></h2>
@@ -147,6 +169,7 @@ function render() {
   $('view').innerHTML = VIEWS[state.tab]();
   for (const b of $('nav').querySelectorAll('[data-tab]')) b.dataset.tab === state.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   if (state.tab === 'mehr') Store.account?.($('account'));
+  drawLine();
   if (focus) $(focus)?.focus({ preventScroll: true });
   window.claude?.hot?.snapshot?.(snapshot);
 }
@@ -258,6 +281,7 @@ document.addEventListener('click', e => {
   else if (d.edit) openDialog(state.entries.find(x => x.id === d.edit));
   else if (d.del) drop(d.del);
   else if (d.range) { state.range = +d.range; render(); }
+  else if (d.chart) { state.chart = d.chart; try { localStorage.setItem('chart', d.chart); } catch { /* gilt dann nur bis zum Schließen */ } render(); }
   else if (d.day) { state.tab = 'tag'; state.day = d.day; render(); scrollTo(0, 0); }
   else if (d.goal) setSettings({ ...state.settings, goal: +d.goal });
   else if (b.id === 'day-prev') { state.day = shift(state.day, -1); render(); }
