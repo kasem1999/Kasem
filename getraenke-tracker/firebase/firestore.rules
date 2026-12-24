@@ -1,11 +1,50 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isOwn(uid) { return request.auth != null && request.auth.uid == uid; }
+    // Ausnahme für die Person, die die App betreibt. Diese Liste kann nur in der Firebase-Konsole oder
+    // mit limits-setup.sh geändert werden, nie aus der App: Für /unlimited gibt es keine Schreibregel.
+    function unlimited() { return exists(/databases/$(database)/documents/unlimited/$(request.auth.uid)); }
+
+    function amount(v) { return v is int && v >= 10 && v <= 3000; }
+    // "touched" nennt die Einträge, die sich mit diesem Schreibvorgang ändern (höchstens 5,
+    // weil Firestore je Zugriff nur 1000 Prüfschritte erlaubt). Nur sie werden geprüft.
+    function entryOk(d, t, i) {
+      return t.size() <= i || (t[i] is string && t[i].matches('[ei][a-z0-9]{5,39}') && (!(t[i] in d) || drinkOk(d[t[i]])));
+    }
+    function drinkOk(e) {
+      return e.keys().hasOnly(['drink', 'ml', 'at']) && amount(e.ml)
+        && e.drink in ['wasser', 'kaffee', 'tee', 'saft', 'softdrink', 'milch']
+        && e.at is string && e.at.matches('20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}');
+    }
+    function monthOk(name) {
+      let d = request.resource.data;
+      let t = d.touched;
+      return name.matches('m20[0-9]{2}-(0[1-9]|1[0-2])')
+        && int(name[1:5]) >= 2020 && int(name[1:5]) <= (request.time + duration.value(1, 'd')).year()
+        && d.size() <= 1001 && t is list && t.size() <= 5
+        && d.diff(resource == null ? {} : resource.data).affectedKeys().hasOnly(t.concat(['touched']))
+        && entryOk(d, t, 0)
+        && entryOk(d, t, 1)
+        && entryOk(d, t, 2)
+        && entryOk(d, t, 3)
+        && entryOk(d, t, 4);
+    }
+    function amountsOk(a) {
+      return a.keys().hasOnly(['wasser', 'kaffee', 'tee', 'saft', 'softdrink', 'milch'])
+        && amount(a.get('wasser', 10)) && amount(a.get('kaffee', 10)) && amount(a.get('tee', 10))
+        && amount(a.get('saft', 10)) && amount(a.get('softdrink', 10)) && amount(a.get('milch', 10));
+    }
+    function prefsOk(name) {
+      let d = request.resource.data;
+      return name == 'prefs' && d.keys().hasOnly(['goal', 'amounts'])
+        && d.goal is int && d.goal >= 500 && d.goal <= 6000 && amountsOk(d.amounts);
+    }
+
     // Jede Person liest und schreibt nur ihre eigenen Daten. Alles andere ist gesperrt.
     match /users/{uid}/data/{name} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && (name == 'prefs' || name.matches('m[12][0-9]{3}-[01][0-9]'));
+      allow read, delete: if isOwn(uid);
+      allow create, update: if isOwn(uid) && (prefsOk(name) || monthOk(name) || unlimited());
     }
   }
 }

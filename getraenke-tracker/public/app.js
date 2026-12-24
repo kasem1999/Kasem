@@ -164,7 +164,7 @@ async function commit(change, revert, save) {
   $('toast').hidden = true; undo = null; // ein altes „Rückgängig“ darf nicht die neue Aktion treffen
   change(); render();
   try { await save(); return true; }
-  catch (err) { console.error(err); revert(); render(); toast('Nicht gespeichert. Prüfen Sie die Verbindung und versuchen Sie es erneut.'); return false; }
+  catch (err) { console.error(err); revert(); render(); toast(err.text || 'Nicht gespeichert. Prüfen Sie die Verbindung und versuchen Sie es erneut.'); return false; }
 }
 const without = id => state.entries.filter(e => e.id !== id);
 async function put(entry, text) {
@@ -203,7 +203,7 @@ async function importFile(file) {
     list = d.entries.map(e => {
       const drink = KEYS.find(k => DRINKS[k].name === e.beverageName), t = new Date(e.timestamp);
       return { id: /^e[a-z0-9]{5,39}$/.test(e.id) ? e.id : 'i' + String(e.id).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 38).padStart(6, '0'), drink, ml: Math.round(e.amount), at: isNaN(t) ? '' : `${dayOf(t)}T${timeOf(t)}` };
-    }).filter(e => e.drink && e.at && e.ml >= 10 && e.ml <= 3000);
+    }).filter(e => e.drink && e.at >= '2020' && e.ml >= 10 && e.ml <= 3000);
   } catch { return toast('Diese Datei ist kein lesbares Backup. Wählen Sie die JSON-Datei aus dem Export.'); }
   if (!list.length) return toast('In dieser Datei stehen keine Einträge.');
   const old = state.entries, ids = new Set(list.map(e => e.id)), first = !old.length;

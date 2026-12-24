@@ -13,10 +13,25 @@ const TEXT = {
 for (const c of ['invalid-credential', 'wrong-password', 'user-not-found', 'invalid-login-credentials']) TEXT['auth/' + c] = 'E-Mail oder Passwort stimmt nicht.';
 const call = async job => { try { return await job; } catch (e) { console.error(e); throw new Error(TEXT[e.code] || 'Das hat nicht geklappt. Versuchen Sie es gleich noch einmal.'); } };
 // Offline bestätigt Firestore erst später. Die Änderung liegt dann schon im Gerät und wird nachgereicht.
-const soon = write => Promise.race([write, new Promise(r => setTimeout(r, 1500))]);
+function soon(write) {
+  let waiting = true;
+  const checked = write.catch(e => {
+    console.error(e);
+    const text = e.code === 'permission-denied' ? 'Nicht gespeichert: Für diesen Monat sind zu viele Einträge vorhanden.' : 'Nicht gespeichert. Prüfen Sie die Verbindung und versuchen Sie es erneut.';
+    if (!waiting) App.toast(text);
+    throw Object.assign(new Error(text), { text });
+  });
+  checked.catch(() => {});
+  return Promise.race([checked, new Promise(r => setTimeout(r, 1500))]).finally(() => waiting = false);
+}
 const monthOf = e => 'm' + e.at.slice(0, 7);
 function writeAll(by) {
-  const jobs = Object.entries(by).map(([m, fields]) => col.doc(m).set(fields, { merge: true }));
+  // Die Regeln prüfen höchstens 5 Einträge je Schreibvorgang und brauchen deren IDs in "touched".
+  const jobs = [];
+  for (const [m, fields] of Object.entries(by)) for (let ids = Object.keys(fields); ids.length; ids = ids.slice(5)) {
+    const touched = ids.slice(0, 5);
+    jobs.push(col.doc(m).set({ ...Object.fromEntries(touched.map(id => [id, fields[id]])), touched }, { merge: true }));
+  }
   return soon(Promise.all(jobs));
 }
 const gone = () => firebase.firestore.FieldValue.delete();
@@ -53,7 +68,7 @@ function open(user) {
     s.forEach(d => {
       if (d.id === 'prefs') { settings = d.data(); return; }
       months.add(d.id);
-      for (const [id, e] of Object.entries(d.data())) entries.push({ ...e, id });
+      for (const [id, e] of Object.entries(d.data())) if (id !== 'touched') entries.push({ ...e, id });
     });
     App.data({ entries, settings });
   }, err => { console.error(err); clearTimeout(timer); wait('Ihre Einträge konnten nicht geladen werden. Laden Sie die Seite neu.'); App.toast('Die Verbindung zu Ihren Daten ist unterbrochen. Laden Sie die Seite neu.'); });
