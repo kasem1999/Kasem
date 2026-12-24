@@ -67,7 +67,7 @@ main{padding-bottom:110px}
 .meter{height:14px;border-radius:7px;background:var(--field);overflow:hidden;display:flex}
 .meter i{display:block;height:100%}
 .seg{display:inline-flex;background:var(--field);border-radius:12px;padding:3px}
-.seg button{background:none;border-radius:9px}
+.seg button{background:none;border-radius:9px;padding-inline:clamp(7px,2.4vw,16px);white-space:nowrap}
 .seg button[aria-pressed=true]{background:var(--water);color:var(--on-water)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .chart{position:relative;height:220px;display:flex;gap:clamp(2px,1vw,10px);margin-top:28px}
@@ -78,7 +78,10 @@ main{padding-bottom:110px}
 .goal span{position:absolute;right:0;bottom:3px;font-size:13px;font-weight:600;background:var(--bg);padding-inline:4px;border-radius:4px}
 .days{display:flex;gap:clamp(2px,1vw,10px);font-size:13px;color:var(--soft);margin-top:4px}
 .days span{flex:1;display:flex;justify-content:center;white-space:nowrap;overflow:visible}
-.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-block:20px 0}
+.note{color:var(--soft);font-size:14px}
+button:disabled{cursor:default}
+.chips button:disabled,.danger:disabled{opacity:.5}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 12px;margin-block:20px 0}
 .facts dt{font-size:14px;color:var(--soft);line-height:1.3}
 .facts dd{margin:0;font:700 clamp(22px,6vw,32px)/1.1 var(--display);font-variant-numeric:tabular-nums}
 .facts div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:4px}

@@ -20,12 +20,13 @@ const shift = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() + n); ret
 const today = () => dayOf(new Date());
 const newId = () => 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
-const state = { tab: 'heute', day: today(), range: 7, entries: [], settings: { goal: 2000, amounts: {} }, ready: false, partial: false };
+const state = { tab: 'heute', day: today(), range: 7, entries: [], settings: { goal: 2000, amounts: {} }, ready: false };
 let editing = null, undo = null, toastTimer;
 
 const amountOf = k => state.settings.amounts?.[k] || DRINKS[k].ml;
 const ofDay = day => state.entries.filter(e => e.at.slice(0, 10) === day).sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1);
 const total = list => list.reduce((s, e) => s + e.ml, 0);
+const daySums = () => { const m = new Map(); for (const e of state.entries) { const d = e.at.slice(0, 10); m.set(d, (m.get(d) || 0) + e.ml); } return m; };
 
 /* ---------- drawing ---------- */
 const icon = k => {
@@ -83,32 +84,45 @@ const VIEWS = {
   },
   tag() {
     const list = ofDay(state.day), sum = total(list), goal = state.settings.goal;
-    const oldest = state.partial && state.entries.reduce((m, e) => e.at < m ? e.at : m, '9').slice(0, 10);
     return `<div class="pane"><div class="daynav"><button id="day-prev" aria-label="Vorheriger Tag">‹</button>
       <input id="day-pick" type="date" aria-label="Tag wählen" value="${state.day}" max="${today()}">
       <button id="day-next" aria-label="Nächster Tag" ${state.day >= today() ? 'disabled' : ''}>›</button></div>
       <h2>${parseDay(state.day).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
       <p class="sum"><strong>${num(sum)} ml</strong> <span>${Math.round(sum / goal * 100)} % von ${num(goal)} ml</span></p>
       <div class="meter">${KEYS.map(k => { const ml = total(list.filter(e => e.drink === k)); return ml ? `<i style="width:${ml / Math.max(goal, sum) * 100}%;background:${DRINKS[k].color}"></i>` : ''; }).join('')}</div>
-      ${logList(list, oldest && state.day < oldest ? 'So weit zurückliegende Einträge werden hier nicht geladen.' : 'An diesem Tag ist nichts eingetragen.')}
+      ${logList(list, 'An diesem Tag ist nichts eingetragen.')}
       <button data-add="day">Getränk für diesen Tag hinzufügen</button></div>`;
   },
   statistik() {
-    const n = state.range, goal = state.settings.goal, end = today();
-    const days = Array.from({ length: n }, (_, i) => shift(end, i - n + 1));
-    const sums = days.map(d => total(ofDay(d))), max = Math.max(goal * 1.15, ...sums) * 1.05;
-    const used = sums.filter(Boolean), start = days[0];
-    const list = state.entries.filter(e => e.at.slice(0, 10) >= start && e.at.slice(0, 10) <= end);
-    let run = 0, d = total(ofDay(end)) >= goal ? end : shift(end, -1);
-    while (total(ofDay(d)) >= goal) { run++; d = shift(d, -1); }
-    return `<div class="pane"><div class="top"><h2>Ihre letzten ${n} Tage</h2>
-      <div class="seg"><button id="range-7" data-range="7" aria-pressed="${n === 7}">7 Tage</button><button id="range-30" data-range="30" aria-pressed="${n === 30}">30 Tage</button></div></div>
-      <div class="chart">${days.map((x, i) => `<button class="${sums[i] >= goal ? 'hit' : ''}" data-day="${x}" aria-label="${parseDay(x).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}: ${num(sums[i])} ml"><i style="height:${sums[i] / max * 100}%"></i></button>`).join('')}
+    const n = state.range, goal = state.settings.goal, end = today(), sums = daySums(), of = d => sums.get(d) || 0;
+    const span = (from, len) => Array.from({ length: len }, (_, i) => shift(from, i));
+    const mean = ds => { const v = ds.map(of).filter(Boolean); return v.length ? v.reduce((a, b) => a + b) / v.length : 0; };
+    const fmt = (d, o) => parseDay(d).toLocaleDateString('de-DE', o);
+    const start = shift(end, 1 - n), days = span(start, n), prev = mean(span(shift(start, -n), n)), avg = mean(days);
+    // Tage einzeln, bei 90 Tagen je Woche, bei einem Jahr je Monat (Schnitt der Tage mit Einträgen)
+    let bars;
+    if (n <= 30) bars = days.map((d, i) => ({ v: of(d), day: d, name: fmt(d, { day: 'numeric', month: 'long' }), label: n === 7 ? fmt(d, { weekday: 'short' }) : i % 7 === 1 ? fmt(d, { day: 'numeric', month: 'numeric' }) : '' }));
+    else if (n === 90) bars = Array.from({ length: 13 }, (_, i) => { const w = span(shift(end, (i - 13) * 7 + 1), 7); return { v: mean(w), name: 'Woche ab ' + fmt(w[0], { day: 'numeric', month: 'long' }), label: i % 3 === 0 ? fmt(w[0], { day: 'numeric', month: 'numeric' }) : '' }; });
+    else bars = Array.from({ length: 12 }, (_, i) => { const t = parseDay(end), m = dayOf(new Date(t.getFullYear(), t.getMonth() - 11 + i, 1)); return { v: mean([...sums.keys()].filter(d => d.slice(0, 7) === m.slice(0, 7))), name: fmt(m, { month: 'long', year: 'numeric' }), label: fmt(m, { month: 'short' }).slice(0, 3) }; });
+    const max = Math.max(goal * 1.15, ...bars.map(b => b.v)) * 1.05, list = state.entries.filter(e => e.at.slice(0, 10) >= start && e.at.slice(0, 10) <= end);
+    const best = days.reduce((m, d) => of(d) > of(m) ? d : m, start), diff = prev && avg ? Math.round((avg / prev - 1) * 100) : null;
+    let run = 0, d = of(end) >= goal ? end : shift(end, -1);
+    while (of(d) >= goal) { run++; d = shift(d, -1); }
+    const facts = [
+      ['Schnitt an Tagen mit Einträgen', avg ? num(avg) + ' ml' : '–'],
+      ['Tage mit erreichtem Ziel', `${days.filter(x => of(x) >= goal).length} von ${n}`],
+      ['Tage in Folge am Ziel', run],
+      ['gegenüber den ' + n + ' Tagen davor', diff === null ? '–' : (diff > 0 ? '+' : diff < 0 ? '−' : '') + Math.abs(diff) + ' %'],
+      [of(best) ? 'Bester Tag, ' + fmt(best, { day: 'numeric', month: 'long' }) : 'Bester Tag', of(best) ? num(of(best)) + ' ml' : '–'],
+      ['Insgesamt getrunken', (total(list) / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' l'],
+    ];
+    return `<div class="pane"><div class="top"><h2>${n === 365 ? 'Ihr letztes Jahr' : `Ihre letzten ${n} Tage`}</h2>
+      <div class="seg">${[[7, '7 Tage'], [30, '30 Tage'], [90, '90 Tage'], [365, '1 Jahr']].map(([r, t]) => `<button id="range-${r}" data-range="${r}" aria-pressed="${n === r}">${t}</button>`).join('')}</div></div>
+      ${n > 30 ? `<p class="note">Tagesschnitt je ${n === 90 ? 'Woche' : 'Monat'}</p>` : ''}
+      <div class="chart">${bars.map(b => `<button class="${b.v >= goal ? 'hit' : ''}" ${b.day ? `data-day="${b.day}"` : 'disabled'} aria-label="${b.name}: ${num(b.v)} ml"><i style="height:${b.v / max * 100}%"></i></button>`).join('')}
         <div class="goal" style="bottom:${goal / max * 100}%"><span>Ziel ${num(goal)} ml</span></div></div>
-      <div class="days" aria-hidden="true">${days.map((x, i) => `<span>${n === 7 ? parseDay(x).toLocaleDateString('de-DE', { weekday: 'short' }) : i % 7 === 1 ? parseDay(x).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' }) : ''}</span>`).join('')}</div>
-      <dl class="facts"><div><dt>Schnitt an Tagen mit Einträgen</dt><dd>${used.length ? num(used.reduce((a, b) => a + b) / used.length) + ' ml' : '–'}</dd></div>
-        <div><dt>Tage mit erreichtem Ziel</dt><dd>${sums.filter(s => s >= goal).length} von ${n}</dd></div>
-        <div><dt>Tage in Folge am Ziel</dt><dd>${run}</dd></div></dl>
+      <div class="days" aria-hidden="true">${bars.map(b => `<span>${b.label}</span>`).join('')}</div>
+      <dl class="facts">${facts.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>
       <section><h2>Was Sie trinken</h2><div style="margin-top:14px">${list.length ? mix(list) : '<p class="empty">Sobald Sie etwas eintragen, sehen Sie hier die Verteilung.</p>'}</div></section></div>`;
   },
   mehr() {
@@ -118,6 +132,9 @@ const VIEWS = {
       <section><h2>Übliche Mengen in ml</h2><div class="opts" style="margin-top:14px">${KEYS.map(k => `<label for="set-${k}">${icon(k)}${DRINKS[k].name}<input id="set-${k}" data-amount="${k}" type="number" inputmode="numeric" min="10" max="3000" value="${amountOf(k)}"></label>`).join('')}</div></section>
       <section id="account"></section>
       <section><h2>Daten</h2><p style="margin:8px 0 14px">${state.entries.length === 1 ? '1 Eintrag' : num(state.entries.length) + ' Einträge'} gespeichert.</p>
+      <div class="chips"><button id="exp-csv" ${state.entries.length ? '' : 'disabled'}>Als Tabelle (CSV) sichern</button><button id="exp-json" ${state.entries.length ? '' : 'disabled'}>Backup (JSON) sichern</button></div>
+      <p style="margin:20px 0 8px"><label for="imp"><b>Backup einlesen</b></label></p><input id="imp" type="file" accept=".json,application/json">
+      <p class="note" style="margin:6px 0 24px">Auch Backups aus dem bisherigen Getränke-Tracker funktionieren.</p>
       <button class="danger" id="wipe" ${state.entries.length ? '' : 'disabled'}>Alle Einträge löschen</button></section></div>`;
   },
 };
@@ -152,13 +169,13 @@ const without = id => state.entries.filter(e => e.id !== id);
 async function put(entry, text) {
   const before = state.entries.find(e => e.id === entry.id);
   const ok = await commit(() => state.entries = [...without(entry.id), entry],
-    () => state.entries = before ? [...without(entry.id), before] : without(entry.id), () => Store.save(entry));
+    () => state.entries = before ? [...without(entry.id), before] : without(entry.id), () => Store.save(entry, before));
   if (ok && text) toast(text, () => before ? put(before) : drop(entry.id, false));
 }
 async function drop(id, tell = true) {
   const e = state.entries.find(x => x.id === id);
   if (!e) return;
-  const ok = await commit(() => state.entries = without(id), () => state.entries = [...without(id), e], () => Store.remove(id));
+  const ok = await commit(() => state.entries = without(id), () => state.entries = [...without(id), e], () => Store.remove(e));
   if (ok && tell) toast(`${DRINKS[e.drink].name} gelöscht`, () => put(e));
 }
 function setSettings(next) {
@@ -167,6 +184,32 @@ function setSettings(next) {
     .then(ok => ok && toast('Einstellungen gespeichert'));
 }
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)));
+
+/* ---------- backup ---------- */
+const byTime = () => [...state.entries].sort((a, b) => a.at < b.at ? -1 : 1);
+async function exportAs(kind) {
+  const text = kind === 'csv'
+    ? '\ufeffDatum;Uhrzeit;Getränk;Menge (ml)\r\n' + byTime().map(e => `${e.at.slice(8, 10)}.${e.at.slice(5, 7)}.${e.at.slice(0, 4)};${e.at.slice(11, 16)};${DRINKS[e.drink].name};${e.ml}`).join('\r\n')
+    : JSON.stringify({ exportDate: new Date().toISOString(), dailyGoal: state.settings.goal, totalEntries: state.entries.length, entries: byTime().map(e => ({ id: e.id, beverageName: DRINKS[e.drink].name, amount: e.ml, timestamp: new Date(e.at).toISOString() })) }, null, 1);
+  try { await Store.download(`getraenke-tracker-${today()}.${kind}`, text); }
+  catch (err) { if (err?.code !== 'declined') { console.error(err); toast('Die Datei konnte hier nicht gesichert werden. Öffnen Sie die App im Browser.'); } }
+}
+async function importFile(file) {
+  let list, goal;
+  try {
+    const d = JSON.parse(await file.text());
+    goal = +d.dailyGoal;
+    list = d.entries.map(e => {
+      const drink = KEYS.find(k => DRINKS[k].name === e.beverageName), t = new Date(e.timestamp);
+      return { id: /^e[a-z0-9]{5,39}$/.test(e.id) ? e.id : 'i' + String(e.id).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 38).padStart(6, '0'), drink, ml: Math.round(e.amount), at: isNaN(t) ? '' : `${dayOf(t)}T${timeOf(t)}` };
+    }).filter(e => e.drink && e.at && e.ml >= 10 && e.ml <= 3000);
+  } catch { return toast('Diese Datei ist kein lesbares Backup. Wählen Sie die JSON-Datei aus dem Export.'); }
+  if (!list.length) return toast('In dieser Datei stehen keine Einträge.');
+  const old = state.entries, ids = new Set(list.map(e => e.id)), first = !old.length;
+  const ok = await commit(() => state.entries = [...old.filter(e => !ids.has(e.id)), ...list], () => state.entries = old, () => Store.importAll(list, old));
+  if (ok && first && goal >= 500 && goal <= 6000) await setSettings({ ...state.settings, goal: Math.round(goal) });
+  if (ok) toast(list.length === 1 ? '1 Eintrag eingelesen' : `${num(list.length)} Einträge eingelesen`);
+}
 
 /* ---------- dialog ---------- */
 $('dlg-drinks').insertAdjacentHTML('beforeend', KEYS.map(k => `<label for="drink-${k}"><input type="radio" name="drink" id="drink-${k}" value="${k}">${icon(k)}${DRINKS[k].name}</label>`).join(''));
@@ -219,6 +262,8 @@ document.addEventListener('click', e => {
   else if (b.id === 'day-prev') { state.day = shift(state.day, -1); render(); }
   else if (b.id === 'day-next') { state.day = shift(state.day, 1); render(); }
   else if (b.id === 'toast-undo') { $('toast').hidden = true; undo?.(); undo = null; }
+  else if (b.id === 'exp-csv') exportAs('csv');
+  else if (b.id === 'exp-json') exportAs('json');
   else if (b.id === 'wipe') {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich alle Einträge endgültig löschen?'; return; }
     const old = state.entries;
@@ -228,6 +273,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'day-pick' && t.value) { state.day = t.value > today() ? today() : t.value; render(); }
+  if (t.id === 'imp' && t.files[0]) { const f = t.files[0]; t.value = ''; t.blur(); importFile(f); }
   if (t.id === 'set-goal') { t.value = clamp(+t.value || 2000, 500, 6000); setSettings({ ...state.settings, goal: +t.value }); }
   if (t.dataset.amount) { const k = t.dataset.amount; t.value = clamp(+t.value || DRINKS[k].ml, 10, 3000); setSettings({ ...state.settings, amounts: { ...state.settings.amounts, [k]: +t.value } }); }
 });
@@ -237,10 +283,9 @@ setInterval(() => { if (shown !== today()) { shown = today(); render(); } }, 300
 /* ---------- start ---------- */
 const valid = e => e && DRINKS[e.drink] && e.ml > 0 && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(e.at);
 window.App = {
-  data({ entries, settings, partial }) {
+  data({ entries, settings }) {
     if (entries) state.entries = entries.filter(valid).map(e => ({ id: String(e.id), drink: e.drink, ml: +e.ml, at: e.at }));
     if (settings) state.settings = { goal: clamp(+settings.goal || 2000, 500, 6000), amounts: Object.fromEntries(KEYS.filter(k => +settings.amounts?.[k] > 0).map(k => [k, +settings.amounts[k]])) };
-    if (partial !== undefined) state.partial = partial;
     state.ready = true; render();
   },
   signedOut() { state.ready = false; state.entries = []; state.tab = 'heute'; $('nav').hidden = true; },
@@ -251,7 +296,7 @@ function snapshot() {
 }
 $('dlg').addEventListener('input', () => window.claude?.hot?.snapshot?.(snapshot));
 function start(kept) {
-  if (kept?.tab && VIEWS[kept.tab]) Object.assign(state, { tab: kept.tab, day: kept.day || today(), range: kept.range === 30 ? 30 : 7 });
+  if (kept?.tab && VIEWS[kept.tab]) Object.assign(state, { tab: kept.tab, day: kept.day || today(), range: [30, 90, 365].includes(kept.range) ? kept.range : 7 });
   if (kept?.dlg) {
     openDialog(kept.dlg.entry); $('drink-' + kept.dlg.drink).checked = true;
     $('dlg-ml').value = kept.dlg.ml; $('dlg-date').value = kept.dlg.date; $('dlg-time').value = kept.dlg.time; stamped = kept.dlg.stamped;

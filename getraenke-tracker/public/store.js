@@ -39,7 +39,13 @@ window.Store = {
     catch (err) { if (err.status !== 401) { const w = document.getElementById('wait'); if (w) w.textContent = 'Ihre Einträge konnten nicht geladen werden. Prüfen Sie die Verbindung und laden Sie die Seite neu.'; } }
   },
   save: e => api('PUT', 'entries/' + e.id, e),
-  remove: id => api('DELETE', 'entries/' + id),
+  remove: e => api('DELETE', 'entries/' + e.id),
+  importAll: async list => { for (let i = 0; i < list.length; i += 500) await api('POST', 'entries', { entries: list.slice(i, i + 500) }); },
+  async download(name, text) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text])); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  },
   wipe: () => api('DELETE', 'entries'),
   saveSettings: s => api('PUT', 'settings', s),
   account(el) {

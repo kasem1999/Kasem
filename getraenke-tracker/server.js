@@ -23,6 +23,7 @@ db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
   CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS entries(user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, id TEXT NOT NULL, drink TEXT NOT NULL, ml INTEGER NOT NULL, at TEXT NOT NULL, PRIMARY KEY(user, id));`);
 const q = sql => db.prepare(sql);
+const UPSERT = 'INSERT INTO entries VALUES(?,?,?,?,?) ON CONFLICT(user, id) DO UPDATE SET drink = excluded.drink, ml = excluded.ml, at = excluded.at';
 
 class Fail extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const sha = s => createHash('sha256').update(s).digest('hex');
@@ -62,13 +63,14 @@ function userOf(req) {
   if (!row) throw new Fail(401, 'Bitte melden Sie sich an.');
   return row;
 }
-async function body(req) {
+async function body(req, max = 10000) {
   if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new Fail(415, 'JSON erwartet.');
   let size = 0; const parts = [];
-  for await (const c of req) { if ((size += c.length) > 10000) throw new Fail(413, 'Anfrage zu groß.'); parts.push(c); }
+  for await (const c of req) { if ((size += c.length) > max) throw new Fail(413, 'Anfrage zu groß.'); parts.push(c); }
   try { const v = JSON.parse(Buffer.concat(parts)); if (v && typeof v === 'object') return v; } catch {}
   throw new Fail(400, 'Ungültige Anfrage.');
 }
+const validEntry = (id, e) => /^[a-z0-9]{6,40}$/.test(id || '') && DRINKS.includes(e?.drink) && int(e.ml, 10, 3000) && /^\d{4}-(0\d|1[0-2])-([0-2]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$/.test(e.at);
 const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const checkPassword = p => { if (typeof p !== 'string' || p.length < 10 || p.length > 200) throw new Fail(400, 'Das Passwort braucht mindestens 10 Zeichen.'); };
 
@@ -102,8 +104,17 @@ async function api(req, res, route) {
       return { email: user.email, settings: JSON.parse(user.settings), entries: q('SELECT id, drink, ml, at FROM entries WHERE user = ? ORDER BY at').all(user.id) };
     case 'PUT entries': {
       const e = await body(req);
-      if (!/^[a-z0-9]{6,40}$/.test(id || '') || !DRINKS.includes(e.drink) || !int(e.ml, 10, 3000) || !/^\d{4}-(0\d|1[0-2])-([0-2]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$/.test(e.at)) throw new Fail(400, 'Ungültiger Eintrag.');
-      q('INSERT INTO entries VALUES(?,?,?,?,?) ON CONFLICT(user, id) DO UPDATE SET drink = excluded.drink, ml = excluded.ml, at = excluded.at').run(user.id, id, e.drink, e.ml, e.at);
+      if (!validEntry(id, e)) throw new Fail(400, 'Ungültiger Eintrag.');
+      q(UPSERT).run(user.id, id, e.drink, e.ml, e.at);
+      return { ok: true };
+    }
+    case 'POST entries': {
+      const { entries } = await body(req, 100000);
+      if (!Array.isArray(entries) || entries.length > 500 || !entries.every(e => validEntry(e?.id, e))) throw new Fail(400, 'Ungültiges Backup.');
+      const put = q(UPSERT);
+      db.exec('BEGIN');
+      try { for (const e of entries) put.run(user.id, e.id, e.drink, e.ml, e.at); db.exec('COMMIT'); }
+      catch (err) { db.exec('ROLLBACK'); throw err; }
       return { ok: true };
     }
     case 'DELETE entries':

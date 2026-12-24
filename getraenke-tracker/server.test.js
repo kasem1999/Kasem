@@ -42,6 +42,10 @@ test('accounts, entries and isolation between users', async () => {
 
   for (const bad of [{ ...entry, drink: '<b>' }, { ...entry, ml: -5 }, { ...entry, at: 'gestern' }])
     assert.equal((await a('PUT', 'entries/eabc999', bad)).status, 400);
+  assert.equal((await a('POST', 'entries', { entries: [{ id: 'i1798129103747', ...entry }, { id: 'eabc123', ...entry }] })).status, 200);
+  assert.equal((await a('GET', 'data')).data.entries.length, 2, 'import adds new entries and keeps ids unique');
+  assert.equal((await a('POST', 'entries', { entries: [{ id: 'eabc777', ...entry }, { id: 'eabc778', ...entry, ml: 1 }] })).status, 400);
+  assert.equal((await a('GET', 'data')).data.entries.length, 2, 'a bad backup changes nothing');
   assert.equal((await a('PUT', 'settings', { goal: 2500, amounts: { tee: 300 } })).status, 200);
   assert.deepEqual((await a('GET', 'data')).data.settings, { goal: 2500, amounts: { tee: 300 } });
 });
