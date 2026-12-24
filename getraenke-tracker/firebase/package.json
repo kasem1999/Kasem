@@ -1,0 +1,5 @@
+{
+  "name": "getraenke-tracker-firebase",
+  "private": true,
+  "dependencies": { "firebase": "13.5.1" }
+}

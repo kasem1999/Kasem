@@ -161,6 +161,7 @@ function toast(text, action) {
   toastTimer = setTimeout(() => $('toast').hidden = true, 6000);
 }
 async function commit(change, revert, save) {
+  $('toast').hidden = true; undo = null; // ein altes „Rückgängig“ darf nicht die neue Aktion treffen
   change(); render();
   try { await save(); return true; }
   catch (err) { console.error(err); revert(); render(); toast('Nicht gespeichert. Prüfen Sie die Verbindung und versuchen Sie es erneut.'); return false; }

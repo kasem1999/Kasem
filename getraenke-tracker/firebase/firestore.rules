@@ -1,0 +1,11 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Jede Person liest und schreibt nur ihre eigenen Daten. Alles andere ist gesperrt.
+    match /users/{uid}/data/{name} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && (name == 'prefs' || name.matches('m[12][0-9]{3}-[01][0-9]'));
+    }
+  }
+}

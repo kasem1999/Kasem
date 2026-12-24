@@ -1,7 +1,8 @@
 # Getränke-Tracker
 
-Trink-Tagebuch mit Konto, Tagesziel, Tagesansicht und Statistik. Eine Oberfläche, zwei Speicher:
+Trink-Tagebuch mit Konto, Tagesziel, Tagesansicht und Statistik. Eine Oberfläche, drei Speicher:
 
+- **Firebase-Version** (`firebase/`): die Version zum Teilen. Konten mit E-Mail und Passwort, „Passwort vergessen“, Konto löschen, Daten auf allen Geräten gleich, auch offline nutzbar.
 - **Server-Version** (`server.js` + `public/`): Anmeldung mit E-Mail und Passwort, Daten in SQLite. Keine externen Pakete, Node 22.13 oder neuer.
 - **Claude-Version**: dieselben Dateien aus `public/`, nur `store.js` kommt aus `claude/`. Anmeldung ist das Claude-Konto.
 
@@ -16,4 +17,17 @@ npm test
 | `DATA_DIR` | Ordner der Datenbank, Standard `./data`. Muss beim Hoster ein dauerhafter Speicher sein, sonst gehen Konten und Einträge bei jedem Neustart verloren. |
 | `TRUST_PROXY=1` | Nur hinter einem HTTPS-Proxy setzen (bei den meisten Hostern nötig): schaltet Secure-Cookies und die echte IP für die Anmeldebremse ein. |
 
-Es gibt kein voreingestelltes Konto und noch keine „Passwort vergessen“-Funktion, dafür wäre ein E-Mail-Dienst nötig.
+Es gibt kein voreingestelltes Konto. „Passwort vergessen“ gibt es nur in der Firebase-Version.
+
+## Mit Firebase veröffentlichen
+
+1. In der [Firebase-Konsole](https://console.firebase.google.com) ein Projekt anlegen und öffnen (Spark-Tarif, ohne Zahlungsdaten).
+2. Dort oben rechts die Cloud Shell öffnen und eingeben:
+
+```
+git clone -b claude/blissful-meitner-if5d9q https://github.com/kasem1999/Kasem.git; bash Kasem/getraenke-tracker/firebase/deploy.sh
+```
+
+Das Skript schaltet die Anmeldung ein, legt die Datenbank in Frankfurt an (`europe-west3`, später nicht änderbar), richtet die Zugriffsregeln ein und veröffentlicht die App unter `https://PROJEKT-ID.web.app`. Für eine neue Fassung: `git -C Kasem pull`, dann das Skript erneut starten.
+
+Jede Person sieht nur ihre eigenen Einträge (`firebase/firestore.rules`). Wer das Firebase-Projekt verwaltet, kann technisch alle Daten einsehen.
