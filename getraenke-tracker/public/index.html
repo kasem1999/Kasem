@@ -5,41 +5,42 @@
 <title>Getränke-Tracker</title>
 <meta name="claude:search" content="A German-language drink and hydration tracker. A person logs water, coffee, tea, juice, soft drinks and milk with one tap, and a drawn glass fills with coloured layers toward a daily goal. It has a day view, weekly and monthly statistics, and settings for the goal and usual amounts. Lemon yellow and water blue, made for phones. Also: water tracker, Trink-App, Wassertracker.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@500;700;800&family=Readex+Pro:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="app.css">
+<script src="i18n.js"></script>
 </head>
 <body>
 <header>
-  <h1>Getränke-Tracker</h1>
+  <h1 data-t>Getränke-Tracker</h1>
   <claude-share></claude-share>
 </header>
-<nav id="nav" aria-label="Bereiche" hidden>
-  <button id="tab-heute" data-tab="heute">Heute</button>
-  <button id="tab-tag" data-tab="tag">Tage</button>
-  <button id="open-add" class="add" data-add aria-label="Getränk hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-  <button id="tab-statistik" data-tab="statistik">Statistik</button>
-  <button id="tab-mehr" data-tab="mehr">Optionen</button>
+<nav id="nav" data-ta aria-label="Bereiche" hidden>
+  <button id="tab-heute" data-tab="heute" data-t>Heute</button>
+  <button id="tab-tag" data-tab="tag" data-t>Tage</button>
+  <button id="open-add" class="add" data-add data-ta aria-label="Getränk hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="tab-statistik" data-tab="statistik" data-t>Statistik</button>
+  <button id="tab-mehr" data-tab="mehr" data-t>Optionen</button>
 </nav>
-<main id="view"><p class="wait" id="wait">Ihre Einträge werden geladen …</p></main>
+<main id="view"><p class="wait" id="wait" data-t>Ihre Einträge werden geladen …</p></main>
 <dialog id="dlg" aria-labelledby="dlg-title">
   <form id="entry-form">
     <h2 id="dlg-title">Getränk hinzufügen</h2>
-    <fieldset id="dlg-drinks"><legend>Was haben Sie getrunken?</legend></fieldset>
-    <label for="dlg-ml">Menge in ml</label>
+    <fieldset id="dlg-drinks"><legend data-t>Was haben Sie getrunken?</legend></fieldset>
+    <label for="dlg-ml" data-t>Menge in ml</label>
     <div class="amount">
-      <button type="button" data-step="-50" aria-label="50 ml weniger">−</button>
+      <button type="button" data-step="-50" data-ta aria-label="50 ml weniger">−</button>
       <input id="dlg-ml" type="number" inputmode="numeric" min="10" max="3000" required>
-      <button type="button" data-step="50" aria-label="50 ml mehr">+</button>
+      <button type="button" data-step="50" data-ta aria-label="50 ml mehr">+</button>
     </div>
     <div class="when">
-      <div><label for="dlg-date">Tag</label><input id="dlg-date" type="date" min="2020-01-01" required></div>
-      <div><label for="dlg-time">Uhrzeit</label><input id="dlg-time" type="time" required></div>
+      <div><label for="dlg-date" data-t>Tag</label><input id="dlg-date" type="date" min="2020-01-01" required></div>
+      <div><label for="dlg-time" data-t>Uhrzeit</label><input id="dlg-time" type="time" required></div>
     </div>
     <p id="dlg-error" class="error" role="alert"></p>
-    <div class="row"><button type="button" id="dlg-cancel">Abbrechen</button><button class="primary" id="dlg-save">Hinzufügen</button></div>
+    <div class="row"><button type="button" id="dlg-cancel" data-t>Abbrechen</button><button class="primary" id="dlg-save">Hinzufügen</button></div>
   </form>
 </dialog>
-<div id="toast" role="status" hidden><span></span><button id="toast-undo">Rückgängig</button></div>
+<div id="toast" role="status" hidden><span></span><button id="toast-undo" data-t>Rückgängig</button></div>
 <script src="accounts.js"></script>
 <script src="store.js"></script>
 <script src="app.js"></script>

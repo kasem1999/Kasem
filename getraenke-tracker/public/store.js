@@ -5,7 +5,7 @@ async function api(method, path, body) {
   const res = await fetch('/api/' + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && path !== 'login') Accounts.gate(auth);
-  if (!res.ok) throw Object.assign(new Error(data.error || 'Der Server antwortet nicht. Versuchen Sie es gleich noch einmal.'), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(t(data.error || 'Der Server antwortet nicht. Versuchen Sie es gleich noch einmal.')), { status: res.status });
   return data;
 }
 async function load() {
@@ -22,7 +22,7 @@ const auth = {
 window.Store = {
   async start() {
     try { await load(); }
-    catch (err) { if (err.status !== 401) { const w = document.getElementById('wait'); if (w) w.textContent = 'Ihre Einträge konnten nicht geladen werden. Prüfen Sie die Verbindung und laden Sie die Seite neu.'; } }
+    catch (err) { if (err.status !== 401) { const w = document.getElementById('wait'); if (w) w.textContent = t('Ihre Einträge konnten nicht geladen werden. Prüfen Sie die Verbindung und laden Sie die Seite neu.'); } }
   },
   save: e => api('PUT', 'entries/' + e.id, e),
   remove: e => api('DELETE', 'entries/' + e.id),

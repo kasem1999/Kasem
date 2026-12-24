@@ -11,6 +11,8 @@ npm start    # http://localhost:3000, Konto auf der Startseite erstellen
 npm test
 ```
 
+Sprachen: Deutsch, Englisch und Arabisch (von rechts nach links). Alle Übersetzungen stehen in `public/i18n.js`, der deutsche Text ist der Schlüssel; `npm test` meldet fehlende. Ohne Auswahl gilt die Sprache des Geräts.
+
 | Variable | Bedeutung |
 |---|---|
 | `PORT` | Port, Standard 3000 |

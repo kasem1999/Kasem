@@ -3,7 +3,7 @@
 // Dazu ein Dokument "prefs" mit den Einstellungen.
 {
 let db, base, months = new Set(), queue = Promise.resolve();
-const wait = t => { const w = document.getElementById('wait'); if (w) w.textContent = t; };
+const wait = text => { const w = document.getElementById('wait'); if (w) w.textContent = t(w.dataset.t = text); };
 const monthOf = e => 'm' + e.at.slice(0, 7);
 const line = job => { const run = queue.then(job); queue = run.catch(() => {}); return run; }; // immer nur ein Schreibvorgang
 async function merge(month, fields) {
@@ -13,7 +13,7 @@ async function merge(month, fields) {
 }
 window.Store = {
   async start() {
-    const timer = setTimeout(() => wait('Das Laden dauert länger als üblich. Prüfen Sie die Verbindung oder öffnen Sie die Seite neu.'), 10000);
+    const timer = setTimeout(() => wait('Das Laden dauert länger als üblich. Prüfen Sie die Verbindung oder laden Sie die Seite neu.'), 10000);
     const user = await window.claude?.use('user');
     db = await window.claude?.use('db');
     const id = db && await user?.id();
@@ -31,7 +31,7 @@ window.Store = {
         for (const [key, e] of Object.entries(d.data())) if (e) entries.push({ id: key, ...e });
       }
       App.data({ entries, settings });
-    }, err => { console.error(err); clearTimeout(timer); wait('Ihre Einträge konnten nicht geladen werden. Öffnen Sie die Seite neu.'); App.toast('Die Verbindung zu Ihren Daten ist unterbrochen. Öffnen Sie die Seite neu.'); });
+    }, err => { console.error(err); clearTimeout(timer); wait('Ihre Einträge konnten nicht geladen werden. Prüfen Sie die Verbindung und laden Sie die Seite neu.'); App.toast(t('Die Verbindung zu Ihren Daten ist unterbrochen. Laden Sie die Seite neu.')); });
   },
   save: ({ id, ...e }, before) => line(async () => {
     await merge(monthOf(e), { [id]: e });
@@ -54,6 +54,6 @@ window.Store = {
     if (!d) throw new Error('downloads unavailable');
     await d.save({ filename, data });
   },
-  account(el) { el.innerHTML = '<h2>Konto</h2><p style="margin-top:8px">Sie sind über Ihr Claude-Konto angemeldet. Ihre Einträge sind nur für Sie sichtbar und auf allen Ihren Geräten gleich.</p>'; },
+  account(el) { el.innerHTML = `<h2>${t('Konto')}</h2><p style="margin-top:8px">${t('Sie sind über Ihr Claude-Konto angemeldet. Ihre Einträge sind nur für Sie sichtbar und auf allen Ihren Geräten gleich.')}</p>`; },
 };
 }
