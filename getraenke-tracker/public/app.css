@@ -58,6 +58,28 @@ main{padding-bottom:110px}
 .log button svg{width:20px;fill:none;stroke:var(--soft);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .empty{color:var(--soft);padding:12px 0}
 
+/* overview */
+.dial{display:grid;grid-template-columns:1fr min(150px,37vw) 1fr;align-items:center;gap:8px;margin-top:12px;text-align:center}
+.dial p{font-size:14px;line-height:1.3;color:var(--soft)}
+.dial p b{display:block;font:700 clamp(15px,5vw,24px)/1.3 var(--display);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ring{position:relative;display:grid;place-items:center}
+.ring svg{grid-area:1/1;width:100%;display:block}
+.ring path{fill:none;stroke:light-dark(#e3e9f0,#22384e);stroke-width:10;stroke-linecap:round}
+.ring .on{stroke:var(--water)}
+.ring strong,.ring b{grid-area:1/1;font-family:var(--display);font-variant-numeric:tabular-nums}
+.ring strong{font-size:clamp(26px,8vw,36px);line-height:1}
+.fav{display:flex;align-items:center;gap:8px}
+.fav .ico{width:26px;height:26px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:16px}
+.week button{background:none;padding:4px 0;display:grid;gap:4px;justify-items:center;font-size:14px;font-weight:500;color:var(--soft)}
+.week [aria-current]{color:var(--water);font-weight:700}
+.week .ring{width:100%;max-width:56px}
+.week .ring path{stroke-width:11}
+.week .ring b{font-size:15px;font-weight:700;color:var(--ink)}
+.week .full svg{background:var(--water);border-radius:50%}
+.week .full path{display:none}
+.week .full b{color:var(--on-water)}
+
 /* days and statistics */
 .daynav{display:flex;gap:8px;align-items:center}
 .daynav input{flex:1;text-align:center;font-weight:600}
@@ -149,7 +171,9 @@ body:has(.gate) main{padding:0}
   nav .add{order:9;width:48px;height:48px}
   main{padding:0}
   .today{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:calc(100dvh - 80px)}
-  .hero{padding:32px 5vw;align-items:center}
+  .hero{padding:9vh 5vw 32px;align-items:start}
+  .hero>*{position:sticky;top:12vh}
+  .hero .level{top:38vh}
   .glass{max-height:66vh}
   .level strong{font-size:clamp(64px,7vw,120px)}
   .today .pane{padding:40px 5vw}

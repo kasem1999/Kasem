@@ -60,6 +60,10 @@ function glass(list, goal, label) {
 }
 window.drawGlass = glass;
 
+// Offener Ring, unten beginnend. Am Ziel ist er geschlossen gefüllt (bei den kleinen Tagesringen).
+const ring = part => `<svg viewBox="0 0 120 120" aria-hidden="true"><path pathLength="100" d="M35 103.300A50 50 0 1 1 85 103.300"/>${part > 0
+  ? `<path class="on" pathLength="100" stroke-dasharray="${(Math.min(part, 1) * 100).toFixed(1)} 200" d="M35 103.300A50 50 0 1 1 85 103.300"/>` : ''}</svg>`;
+
 const logList = (list, empty) => list.length ? `<ul class="log">${[...list].reverse().map(e => `<li>${icon(e.drink)}
   <span class="what">${DRINKS[e.drink].name}<small>${esc(e.at.slice(11, 16))} Uhr</small></span><b>${num(e.ml)} ml</b>
   <button data-edit="${esc(e.id)}" aria-label="${DRINKS[e.drink].name} bearbeiten"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></button>
@@ -91,14 +95,26 @@ function drawLine() {
 addEventListener('resize', drawLine);
 
 /* ---------- views ---------- */
+function overview(sum, goal) {
+  const sums = daySums(), end = today(), week = Array.from({ length: 7 }, (_, i) => shift(end, i - 6)), used = week.map(d => sums.get(d) || 0).filter(Boolean);
+  const from = shift(end, -29), recent = state.entries.filter(e => e.at.slice(0, 10) >= from);
+  const fav = KEYS.map(k => [k, recent.filter(e => e.drink === k)]).sort((a, b) => b[1].length - a[1].length || total(b[1]) - total(a[1]))[0];
+  return `<section class="overview"><h2>Übersicht</h2>
+    <div class="dial"><p><b>${num(Math.max(goal - sum, 0))} ml</b>noch offen</p><div class="ring">${ring(sum / goal)}<strong>${num(sum / goal * 100)} %</strong></div><p><b>${num(goal)} ml</b>Tagesziel</p></div>
+    <dl class="cards"><div class="wide"><dt>Ø 7 Tage</dt><dd>${used.length ? num(used.reduce((a, b) => a + b) / used.length) + ' ml' : '–'}</dd></div>
+      <div class="wide"><dt>Lieblingsgetränk</dt><dd class="fav">${fav[1].length ? icon(fav[0]) + DRINKS[fav[0]].name : '–'}</dd></div></dl>
+    <div class="week">${week.map(d => { const v = sums.get(d) || 0, t = parseDay(d); return `<button data-day="${d}" class="${v >= goal ? 'full' : ''}" ${d === end ? 'aria-current="date"' : ''} aria-label="${t.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}: ${num(v)} von ${num(goal)} ml">
+      ${t.toLocaleDateString('de-DE', { weekday: 'short' })}<span class="ring">${ring(v / goal)}<b>${t.getDate()}</b></span></button>`; }).join('')}</div></section>`;
+}
 const VIEWS = {
   heute() {
     const list = ofDay(today()), sum = total(list), goal = state.settings.goal, left = goal - sum;
     return `<div class="today"><div class="hero">${glass(list, goal, `${num(sum)} von ${num(goal)} ml getrunken`)}
       <div class="level"><strong>${num(sum)}</strong><span>von ${num(goal)} ml</span>
-      <p>${left > 0 ? `Noch ${num(left)} ml bis zum Tagesziel.` : left ? `Tagesziel erreicht, ${num(-left)} ml darüber.` : 'Tagesziel erreicht.'}</p></div></div>
+      <p>${left > 0 ? (g => `Noch etwa ${g} ${g === 1 ? 'Glas' : 'Gläser'} Wasser bis zum Tagesziel.`)(Math.ceil(left / amountOf('wasser'))) : left ? `Tagesziel erreicht, ${num(-left)} ml darüber.` : 'Tagesziel erreicht.'}</p></div></div>
       <div class="pane"><h2>Schnell hinzufügen</h2>
       <div class="quick">${KEYS.map(k => `<button id="quick-${k}" data-quick="${k}">${icon(k)}${DRINKS[k].name}<small>${num(amountOf(k))} ml</small></button>`).join('')}</div>
+      ${overview(sum, goal)}
       <section><h2>Heute getrunken</h2>${logList(list, 'Noch nichts eingetragen. Tippen Sie oben auf Ihr erstes Getränk.')}</section></div></div>`;
   },
   tag() {
