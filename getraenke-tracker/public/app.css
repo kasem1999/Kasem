@@ -115,7 +115,11 @@ fieldset input{position:absolute;opacity:0}
 #toast{position:fixed;z-index:6;left:50%;translate:-50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:12px;background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 8px 6px 18px;width:max-content;max-width:calc(100vw - 32px);font-weight:500}
 #toast button{background:none;color:light-dark(#ffd84a,#0b63ce);padding:8px 10px}
 
-/* sign-in (server version) */
+/* new version available (Firebase version) */
+#update{position:fixed;z-index:7;top:calc(10px + env(safe-area-inset-top,0px));left:50%;translate:-50%;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 24px);background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 18px;font-weight:500}
+#update button{background:var(--water);color:var(--on-water)}
+
+/* sign-in */
 .gate{background:var(--hero);color:var(--hero-ink);min-height:calc(100dvh - 40px);display:grid;align-content:center;justify-items:center;gap:20px;padding:16px 20px 40px}
 .gate .glass{width:150px}
 .gate form{background:var(--bg);color:var(--ink);border-radius:24px;padding:24px 20px;width:min(420px,100%);display:grid;gap:10px}

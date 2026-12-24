@@ -135,7 +135,7 @@ const VIEWS = {
       <div class="chips"><button id="exp-csv" ${state.entries.length ? '' : 'disabled'}>Als Tabelle (CSV) sichern</button><button id="exp-json" ${state.entries.length ? '' : 'disabled'}>Backup (JSON) sichern</button></div>
       <p style="margin:20px 0 8px"><label for="imp"><b>Backup einlesen</b></label></p><input id="imp" type="file" accept=".json,application/json">
       <p class="note" style="margin:6px 0 24px">Auch Backups aus dem bisherigen Getränke-Tracker funktionieren.</p>
-      <button class="danger" id="wipe" ${state.entries.length ? '' : 'disabled'}>Alle Einträge löschen</button></section></div>`;
+      <button class="danger" id="wipe" ${state.entries.length ? '' : 'disabled'}>Alle Einträge löschen</button></section>${Store.version ? `<p class="note" id="version">${esc(Store.version())}</p>` : ''}</div>`;
   },
 };
 

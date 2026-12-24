@@ -73,7 +73,22 @@ function open(user) {
     App.data({ entries, settings });
   }, err => { console.error(err); clearTimeout(timer); wait('Ihre Einträge konnten nicht geladen werden. Laden Sie die Seite neu.'); App.toast('Die Verbindung zu Ihren Daten ist unterbrochen. Laden Sie die Seite neu.'); });
 }
+// build.sh schreibt Kennung und Zeitpunkt der Fassung in die Seite und in version.json.
+// Weichen sie voneinander ab, läuft hier noch eine ältere Fassung.
+const mine = document.querySelector('meta[name=app-version]')?.content.split(' ') || [];
+async function checkVersion() {
+  if (document.hidden || document.getElementById('update')) return;
+  try {
+    const { id } = await (await fetch('version.json', { cache: 'no-store' })).json();
+    if (!id || id === mine[0]) return;
+    document.body.insertAdjacentHTML('beforeend', '<div id="update" role="status"><span>Neue Version verfügbar</span><button id="update-go">Aktualisieren</button></div>');
+    document.getElementById('update-go').onclick = () => location.reload();
+  } catch { /* offline: beim nächsten Mal */ }
+}
+document.addEventListener('visibilitychange', checkVersion);
+setInterval(checkVersion, 15 * 60000);
 window.Store = {
+  version: () => mine[1] ? 'Version vom ' + new Date(mine[1]).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
   async start() {
     try {
       firebase.initializeApp(await (await fetch('firebase-config.json')).json());

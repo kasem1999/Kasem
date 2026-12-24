@@ -12,3 +12,8 @@ for part in app auth firestore; do
   SDK+="<script src=\"firebase-$part-compat.js\"></script>"
 done
 sed -i.bak "s#<script src=\"accounts.js\">#$SDK&#" dist/index.html && rm dist/index.html.bak
+# Kennung aus dem Inhalt: Nur echte Änderungen lösen den Hinweis auf eine neue Version aus.
+ID=$(cat dist/* | sha256sum | cut -c1-12)
+NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+echo "{\"id\":\"$ID\",\"date\":\"$NOW\"}" > dist/version.json
+sed -i.bak "s#<meta name=\"viewport\"#<meta name=\"app-version\" content=\"$ID $NOW\">\n&#" dist/index.html && rm dist/index.html.bak
