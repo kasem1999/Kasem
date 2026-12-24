@@ -1,6 +1,11 @@
 name: Getränke-Tracker veröffentlichen
 on:
-  workflow_dispatch: # wird nach der einmaligen Einrichtung (autodeploy-setup.sh) auf push umgestellt
+  push:
+    branches: [claude/blissful-meitner-if5d9q]
+    paths:
+      - getraenke-tracker/public/**
+      - getraenke-tracker/firebase/**
+      - .github/workflows/getraenke-tracker.yml
 permissions:
   contents: read
   id-token: write
