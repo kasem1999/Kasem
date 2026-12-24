@@ -1,0 +1,35 @@
+name: Getränke-Tracker veröffentlichen
+on:
+  workflow_dispatch: # wird nach der einmaligen Einrichtung (autodeploy-setup.sh) auf push umgestellt
+permissions:
+  contents: read
+  id-token: write
+concurrency: getraenke-tracker
+env:
+  PROJECT: getraenke-tracker-62b5f
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: getraenke-tracker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm test
+      - run: bash firebase/build.sh
+      - name: Öffentliche Web-Konfiguration holen
+        run: |
+          curl -fsS --retry 3 "https://$PROJECT.web.app/__/firebase/init.json" -o firebase/dist/firebase-config.json
+          jq -e --arg p "$PROJECT" '.projectId == $p and (.apiKey | length > 0)' firebase/dist/firebase-config.json
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/432599486380/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-deploy@getraenke-tracker-62b5f.iam.gserviceaccount.com
+      - run: npx -y firebase-tools@16.0.1 deploy --only hosting --non-interactive --project "$PROJECT"
+        working-directory: getraenke-tracker/firebase

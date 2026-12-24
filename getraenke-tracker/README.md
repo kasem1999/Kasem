@@ -30,4 +30,6 @@ git clone -b claude/blissful-meitner-if5d9q https://github.com/kasem1999/Kasem.g
 
 Das Skript schaltet die Anmeldung ein, legt die Datenbank in Frankfurt an (`europe-west3`, später nicht änderbar), richtet die Zugriffsregeln ein und veröffentlicht die App unter `https://PROJEKT-ID.web.app`. Für eine neue Fassung: `git -C Kasem pull`, dann das Skript erneut starten.
 
+Automatisch veröffentlichen: einmal `firebase/autodeploy-setup.sh` in der Cloud Shell ausführen, danach übernimmt `.github/workflows/getraenke-tracker.yml`. Änderungen an `firestore.rules` gehen weiterhin nur über `deploy.sh`, denn das Dienstkonto darf ausschließlich Hosting bearbeiten.
+
 Jede Person sieht nur ihre eigenen Einträge (`firebase/firestore.rules`). Wer das Firebase-Projekt verwaltet, kann technisch alle Daten einsehen.
