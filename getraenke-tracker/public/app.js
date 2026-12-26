@@ -7,6 +7,8 @@ const DRINKS = {
   saft:      { name: 'Saft',      ml: 200, color: '#ff8a1f' },
   softdrink: { name: 'Softdrink', ml: 330, color: '#d2355a' },
   milch:     { name: 'Milch',     ml: 200, color: '#fff6e3' },
+  cola:      { name: 'Cola',      ml: 330, color: '#33150f' },
+  energy:    { name: 'Energydrink', ml: 250, color: '#a9cf2e' },
 };
 const KEYS = Object.keys(DRINKS);
 const $ = id => document.getElementById(id);
@@ -34,9 +36,11 @@ const daySums = () => { const m = new Map(); for (const e of state.entries) { co
 /* ---------- drawing ---------- */
 const icon = k => {
   const c = DRINKS[k].color, cup = k === 'kaffee' || k === 'tee';
-  return `<svg class="ico" viewBox="0 0 34 34" aria-hidden="true" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${cup
+  return `<svg class="ico" viewBox="0 0 34 34" aria-hidden="true" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${k === 'energy'
+    ? `<path d="M10 8l2-3h10l2 3v19l-2 3H12l-2-3z" fill="${c}"/><path d="M10 8h14M10 27h14"/><path d="M18 12l-4 6h6l-4 6"/>`
+    : cup
     ? `<path d="M6 14h18v7a7 7 0 0 1-7 7h-4a7 7 0 0 1-7-7z" fill="${c}"/><path d="M24 16h2a3.500 3.500 0 0 1 0 7h-2.500M11 9c0-2 2-2 2-4M17 9c0-2 2-2 2-4"/>`
-    : `<path d="M9.500 13h15l-1.400 15a2 2 0 0 1-2 2h-8.200a2 2 0 0 1-2-2z" fill="${c}" stroke="none"/><path d="M8.500 5h17l-2.300 23a2 2 0 0 1-2 2h-8.400a2 2 0 0 1-2-2z"/>`}</svg>`;
+    : `<path d="M9.500 13h15l-1.400 15a2 2 0 0 1-2 2h-8.200a2 2 0 0 1-2-2z" fill="${c}" stroke="none"/><path d="M8.500 5h17l-2.300 23a2 2 0 0 1-2 2h-8.400a2 2 0 0 1-2-2z"/>${k === 'cola' ? '<path d="M17 20l3-18 5-1"/>' : ''}`}</svg>`;
 };
 
 // Das Glas: jede Schicht ist ein Getränk, in der Reihenfolge des Tages.

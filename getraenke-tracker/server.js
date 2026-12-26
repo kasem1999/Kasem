@@ -13,7 +13,7 @@ const DATA = process.env.DATA_DIR || path.join(path.dirname(ROOT), 'data');
 const PORT = Number(process.env.PORT ?? 3000);
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const SESSION_DAYS = 30;
-const DRINKS = ['wasser', 'kaffee', 'tee', 'saft', 'softdrink', 'milch'];
+const DRINKS = ['wasser', 'kaffee', 'tee', 'saft', 'softdrink', 'milch', 'cola', 'energy'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 fs.mkdirSync(DATA, { recursive: true });

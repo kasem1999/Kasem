@@ -6,7 +6,7 @@ const WORDS = { // deutsch: [englisch, arabisch]
   'Getränke-Tracker': ['Drink Tracker', 'متتبع المشروبات'],
   'Bereiche': ['Sections', 'الأقسام'],
   'Heute': ['Today', 'اليوم'], 'Tage': ['Days', 'الأيام'], 'Statistik': ['Statistics', 'إحصائيات'], 'Optionen': ['Options', 'الخيارات'],
-  'Wasser': ['Water', 'ماء'], 'Kaffee': ['Coffee', 'قهوة'], 'Tee': ['Tea', 'شاي'], 'Saft': ['Juice', 'عصير'], 'Softdrink': ['Soft drink', 'مشروب غازي'], 'Milch': ['Milk', 'حليب'],
+  'Wasser': ['Water', 'ماء'], 'Kaffee': ['Coffee', 'قهوة'], 'Tee': ['Tea', 'شاي'], 'Saft': ['Juice', 'عصير'], 'Softdrink': ['Soft drink', 'مشروب غازي'], 'Milch': ['Milk', 'حليب'], 'Cola': ['Cola', 'كولا'], 'Energydrink': ['Energy drink', 'مشروب طاقة'],
   '{n} ml': ['{n} ml', '{n} مل'], '{n} l': ['{n} l', '{n} لتر'], '{n} %': ['{n}%', '{n}%'], '{a} von {b}': ['{a} of {b}', '{a} من {b}'], '{time} Uhr': ['{time}', '{time}'],
 
   'Getränk hinzufügen': ['Add a drink', 'إضافة مشروب'], 'Eintrag bearbeiten': ['Edit entry', 'تعديل المشروب'],

@@ -14,7 +14,7 @@ service cloud.firestore {
     }
     function drinkOk(e) {
       return e.keys().hasOnly(['drink', 'ml', 'at']) && amount(e.ml)
-        && e.drink in ['wasser', 'kaffee', 'tee', 'saft', 'softdrink', 'milch']
+        && e.drink in ['wasser', 'kaffee', 'tee', 'saft', 'softdrink', 'milch', 'cola', 'energy']
         && e.at is string && e.at.matches('20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}');
     }
     function monthOk(name) {
@@ -31,9 +31,10 @@ service cloud.firestore {
         && entryOk(d, t, 4);
     }
     function amountsOk(a) {
-      return a.keys().hasOnly(['wasser', 'kaffee', 'tee', 'saft', 'softdrink', 'milch'])
+      return a.keys().hasOnly(['wasser', 'kaffee', 'tee', 'saft', 'softdrink', 'milch', 'cola', 'energy'])
         && amount(a.get('wasser', 10)) && amount(a.get('kaffee', 10)) && amount(a.get('tee', 10))
-        && amount(a.get('saft', 10)) && amount(a.get('softdrink', 10)) && amount(a.get('milch', 10));
+        && amount(a.get('saft', 10)) && amount(a.get('softdrink', 10)) && amount(a.get('milch', 10))
+        && amount(a.get('cola', 10)) && amount(a.get('energy', 10));
     }
     function prefsOk(name) {
       let d = request.resource.data;
